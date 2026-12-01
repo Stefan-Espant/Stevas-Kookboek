@@ -3,12 +3,15 @@
 # adventOpenTot in src/lib/advent.ts). Draait van de nacht naar 1 december t/m de nacht naar 31 december.
 # Nodig: repository-secret VERCEL_DEPLOY_HOOK met de deploy-hook-URL van het Vercel-project
 # (Vercel → Settings → Git → Deploy Hooks, branch main).
+# Reserve: GitHub slaat geplande runs soms over (1 december 2026 gebeurde dat). Daarom nog een run om
+# 05:17 (04:17 UTC, bewust niet op een vol uur, dan is GitHub minder druk). Dubbel bouwen kan geen kwaad.
 name: Adventkalender dagelijkse build
 
 on:
   schedule:
     - cron: '1 23 30 11 *'
     - cron: '1 23 1-30 12 *'
+    - cron: '17 4 1-31 12 *'
   workflow_dispatch:
 
 jobs:
