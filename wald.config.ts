@@ -6,6 +6,7 @@ import { compile } from 'sass'
 import { defineAdapter, defineConfig, vercelAdapter } from '@waldjs/cli'
 import { getAllCuisineEntries, getAllRecipes, getCollections, recipePath } from './src/lib/recipes'
 import { getSiteSettings } from './src/lib/cms'
+import { ADVENT_JAAR, adventOpenTot } from './src/lib/advent'
 import { buildLlmsTxt } from './src/lib/llms'
 import { siteUrl } from './src/lib/site'
 import { IMAGE_WIDTHS, mediaOrigin } from './src/lib/images'
@@ -100,6 +101,9 @@ function kookboekAdapter() {
       // lastmod: wijzigdatum per recept; de homepage en overzichten veranderen mee met het nieuwste recept.
       const modified = new Map(recipes.map(recipe => [recipePath(recipe.slug), recipe.updatedAt.slice(0, 10)]))
       const newest = recipes[0]?.updatedAt.slice(0, 10)
+      // /advent verandert elke nacht in december (een nieuw pakje): lastmod = de laatst geopende dag.
+      const adventDag = adventOpenTot()
+      if (adventDag > 0) modified.set('/advent', `${ADVENT_JAAR}-12-${String(adventDag).padStart(2, '0')}`)
       const paths = builtPaths(outDir).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
       writeFileSync(join(outDir, 'sitemap.xml'), [
         '<?xml version="1.0" encoding="UTF-8"?>',
