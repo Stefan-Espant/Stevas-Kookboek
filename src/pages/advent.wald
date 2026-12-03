@@ -4,6 +4,7 @@ import PageHeader from '../components/PageHeader.wald'
 import { getAllRecipes, recipePath } from '../lib/recipes'
 import { srcsetFor } from '../lib/images'
 import { ADVENT, ADVENT_JAAR, adventOpenTot } from '../lib/advent'
+import { breadcrumbSchema, collectionSchema } from '../lib/site'
 // Adventkalender: elke dag in december een ingepakt cadeautje met lint, strik en label. Uitpakken trekt het
 // lint los en scheurt het papier opzij; daarachter zit het recept. Feestdagen zijn de grote pakjes.
 // Alleen pakjes t/m de builddatum bevatten een recept (adventOpenTot); latere zijn lege dozen, zodat
@@ -52,10 +53,37 @@ const pakjes = ADVENT.map(({ dag, slug, feest }) => {
 }).join('')
 
 const lead = 'Elke dag in december ligt er een pakje klaar met een recept voor de feestdagen: van kruidnoten en banketstaaf tot kerststol en oliebollen.'
+
+// Vragen en antwoorden: zichtbaar op de pagina én als FAQPage-schema, zodat Google en AI-assistenten
+// (ChatGPT, Perplexity, …) de kalender kunnen uitleggen. Verklapt geen recepten van latere dagen.
+const VRAGEN: Array<[vraag: string, antwoord: string]> = [
+  ['Wanneer gaat een pakje open?', 'Elke nacht komt er een nieuw pakje bij. Pakje 1 gaat open op 1 december, het laatste pakje op oudejaarsdag. Pakjes van latere dagen blijven dicht: niet stiekem spieken!'],
+  ['Wat zit er in de pakjes?', 'Elk pakje is een recept uit Steva’s Kookboek dat bij die dag past. Begin december zijn dat sinterklaasrecepten zoals kruidnoten en banketstaaf, daarna winterse soepen en stoofpotten, half december een compleet kerstmenu en op oudejaarsdag oliebollen.'],
+  ['Waarom staat het kerstmenu al half december?', 'Zodat je rustig kunt oefenen en op tijd boodschappen kunt doen. Van 16 tot en met 21 december vind je een kerstmenu met voorgerechten, een hoofdgerecht, een bijgerecht en een dessert.'],
+  ['Kan ik een pakje van een eerdere dag nog openen?', 'Ja. Pakjes van eerdere dagen blijven open, dus je kunt alle recepten tot en met vandaag terugvinden. Ook na december blijft de kalender staan.'],
+  ['Kost de adventkalender iets?', 'Nee. Alle recepten zijn gratis te lezen, zonder account of inschrijving.']
+]
+const vragenHtml = VRAGEN.map(([vraag, antwoord]) => renderTemplate`<div class="advent__faq-item"><h3>${vraag}</h3><p>${antwoord}</p></div>`).join('')
+
+// Gestructureerde data: kruimelpad, de geopende recepten als lijst (alleen wat al in deze build zit) en de vragen.
+const geopend = ADVENT
+  .filter(({ dag }) => dag <= openTot)
+  .flatMap(({ slug }): Array<[string, string]> => {
+    const recipe = recipes.get(slug)
+    return recipe ? [[recipe.title, recipePath(recipe.slug)]] : []
+  })
+const schema = [
+  breadcrumbSchema([['Home', '/'], ['Adventkalender', '/advent']]),
+  collectionSchema(`Steva’s adventkalender ${ADVENT_JAAR}`, lead, '/advent', geopend),
+  {
+    '@type': 'FAQPage',
+    mainEntity: VRAGEN.map(([vraag, antwoord]) => ({ '@type': 'Question', name: vraag, acceptedAnswer: { '@type': 'Answer', text: antwoord } }))
+  }
+]
 ---
-<Layout title="Adventkalender: elke dag een recept in december" description={lead} path="/advent" noindex={openTot === 0}>
+<Layout title="Adventkalender: elke dag een recept in december" description={lead} path="/advent" noindex={openTot === 0} schema={schema}>
   <main class="advent" data-advent data-year={ADVENT_JAAR}>
-    <PageHeader kicker="Steva’s adventkalender" title="Elke dag een pakje" lead={lead} />
+    <PageHeader kicker="Elke dag een pakje" title="Steva’s adventkalender" lead={lead} />
 
     <section class="advent__today" aria-labelledby="advent-vandaag" hidden>
       <h2 class="advent__heading" id="advent-vandaag"></h2>
@@ -71,6 +99,11 @@ const lead = 'Elke dag in december ligt er een pakje klaar met een recept voor d
     <h2 class="advent__heading advent__heading--all">Alle pakjes</h2>
     <div class="advent__stack">{new SafeHtml(pakjes)}</div>
     <p class="advent__toast" data-toast role="status" aria-live="polite"></p>
+
+    <section class="advent__faq" aria-labelledby="advent-vragen">
+      <h2 id="advent-vragen">Vragen over de adventkalender</h2>
+      {new SafeHtml(vragenHtml)}
+    </section>
   </main>
 </Layout>
 
@@ -230,6 +263,20 @@ const lead = 'Elke dag in december ligt er een pakje klaar met een recept voor d
   & .advent__bar { width: min(14rem, 40vw); height: 0.5rem; border-radius: 999px; background: rgb(252 246 234 / 0.15); overflow: hidden; }
   & .advent__bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d4342b, var(--steva-goud)); transition: width 0.6s ease; }
   & .advent__heading--all { margin-bottom: var(--byz-space-6); text-align: center; font-size: var(--byz-text-xl); }
+
+  /* Vragen onder de stapel: rustige leestekst, smal genoeg om prettig te lezen. */
+  & .advent__faq { max-width: 42rem; margin: var(--byz-space-16) auto 0; }
+  & .advent__faq h2 {
+    margin: 0 0 var(--byz-space-6);
+    text-align: center;
+    font-size: var(--byz-text-xl);
+    font-weight: var(--byz-font-semibold);
+    text-transform: uppercase;
+    text-shadow: var(--steva-tekst-schaduw);
+  }
+  & .advent__faq-item + .advent__faq-item { margin-top: var(--byz-space-6); }
+  & .advent__faq-item h3 { margin: 0 0 var(--byz-space-2); color: var(--steva-goud); font-size: var(--byz-text-lg); font-weight: var(--byz-font-semibold); }
+  & .advent__faq-item p { margin: 0; color: var(--byz-color-text-secondary); line-height: var(--byz-leading-relaxed); }
 
   /* ── De stapel: pakjes in verschillende maten, zoals onder de boom ─────── */
   & .advent__stack {
